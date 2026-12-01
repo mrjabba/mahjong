@@ -2,6 +2,12 @@
 
 A free, ad-free solitaire mahjong game that runs in the browser. Pure static files, no accounts, no analytics.
 
+Play it at [cedarparkgames.com/mahjong/](https://cedarparkgames.com/mahjong/). Choose modern or traditional tiles in Settings.
+
+| Modern tiles | Traditional tiles |
+| --- | --- |
+| ![Level 1 with modern tiles](docs/screenshots/modern-tiles.png) | ![Level 1 with traditional tiles](docs/screenshots/traditional-tiles.png) |
+
 ## Develop
 
 ```
