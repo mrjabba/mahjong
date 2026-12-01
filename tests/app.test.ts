@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { LEVELS } from '../src/levels/levels';
 import type { Tile } from '../src/logic/board';
 import { statusOf, type Game } from '../src/logic/game';
-import { controls, levelState, unlockAfterWin } from '../src/ui/app';
+import { controls, levelState, playTap, unlockAfterWin } from '../src/ui/app';
 
 const t = (id: number, x: number): Tile => ({ id, face: 'dots-1', pos: { x, y: 0, z: 0 } });
 const gameOf = (tiles: Tile[], history: Tile[][] = []): Game => ({
@@ -43,5 +43,19 @@ describe('app helpers', () => {
     const stuck = gameOf([t(1, 0), top], [[t(3, 8), t(4, 12)]]);
     expect(stuck.status).toBe('stuck');
     expect(controls(stuck)).toEqual({ undo: true, hint: false, shuffle: true });
+  });
+
+  test('playTap: winning match returns the won game and the unlock together', () => {
+    const g = { ...gameOf([t(1, 0), t(2, 4)]), selected: 1 };
+    const r = playTap(g, 0, 2);
+    expect(r.result).toBe('matched');
+    expect(r.game.status).toBe('won');
+    expect(r.unlocked).toBe(1);
+  });
+
+  test('playTap: non-winning tap leaves unlocked alone', () => {
+    const r = playTap(gameOf([t(1, 0), t(2, 4), t(3, 8), t(4, 12)]), 3, 1);
+    expect(r.result).toBe('selected');
+    expect(r.unlocked).toBe(3);
   });
 });

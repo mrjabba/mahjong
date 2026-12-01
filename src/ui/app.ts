@@ -1,5 +1,5 @@
 import { LEVELS, levelById } from '../levels/levels';
-import { hint, newGame, shuffle, tap, undo, type Game } from '../logic/game';
+import { hint, newGame, shuffle, tap, undo, type Game, type TapResult } from '../logic/game';
 import { randomSeed, seededRng } from '../logic/rng';
 import { DEFAULT_SAVE, loadSave, storeSave, type SaveData } from '../logic/save';
 import { animateRemoval, flashBlocked, onTileTap, renderBoard } from '../render/board-view';
@@ -12,6 +12,14 @@ export const unlockAfterWin = (unlocked: number, levelIdx: number): number =>
 
 export const levelState = (i: number, unlocked: number): 'beaten' | 'current' | 'locked' =>
   i < unlocked ? 'beaten' : i === unlocked ? 'current' : 'locked';
+
+/** Apply a tile tap; a winning match carries its unlock in the same result. */
+export function playTap(g: Game, unlocked: number, id: number): { game: Game; result: TapResult; unlocked: number } {
+  const { game, result } = tap(g, id);
+  const won = result === 'matched' && game.status === 'won';
+  const i = Math.max(0, LEVELS.findIndex((l) => l.id === g.levelId));
+  return { game, result, unlocked: won ? unlockAfterWin(unlocked, i) : unlocked };
+}
 
 export function controls(g: Game): { undo: boolean; hint: boolean; shuffle: boolean } {
   const live = g.status !== 'won';
@@ -55,6 +63,7 @@ ${dialog(
   'stuck',
   `<h2 id="stuck-title">No moves left</h2>
   <button type="button" class="primary" id="stuck-shuffle">Shuffle</button>
+  <button type="button" id="stuck-undo">Undo</button>
   <button type="button" id="stuck-restart">Restart level</button>`,
 )}
 ${dialog(
@@ -141,17 +150,34 @@ export function mountApp(root: HTMLElement): void {
       $('#won-final').hidden = !final;
       $('#won-next').textContent = final ? 'Play again' : 'Next level';
       show('won');
-    } else if (game.status === 'stuck') show('stuck');
+    } else if (game.status === 'stuck') {
+      $('#stuck-undo').hidden = game.history.length === 0;
+      show('stuck');
+    }
   }
 
-  /** Replace the game, persist, redraw, and surface won/stuck. */
-  function commit(next: Game) {
+  /** Replace the game and persist it (no redraw). */
+  function setGame(next: Game) {
     game = next;
     hintPair = null;
     persist();
+  }
+
+  /** Redraw and surface won/stuck. */
+  function present() {
     draw();
     showStatus();
   }
+
+  function commit(next: Game) {
+    setGame(next);
+    present();
+  }
+
+  /** Wrap a state-changing handler so it does nothing while a removal animation runs. */
+  const guard = (fn: () => void) => () => {
+    if (!busy) fn();
+  };
 
   function startLevel(id: string) {
     save.currentLevelId = id;
@@ -172,9 +198,9 @@ export function mountApp(root: HTMLElement): void {
   onTileTap(board, async (id) => {
     if (busy || openPanel) return;
     const prev = game;
-    const { game: next, result } = tap(game, id);
-    if (result === 'ignored') return;
-    if (result === 'blocked') {
+    const r = playTap(game, save.unlocked, id);
+    if (r.result === 'ignored') return;
+    if (r.result === 'blocked') {
       if (hintPair) {
         hintPair = null;
         draw();
@@ -182,34 +208,48 @@ export function mountApp(root: HTMLElement): void {
       flashBlocked(board, id);
       return;
     }
-    if (result === 'matched') {
-      if (next.status === 'won') save.unlocked = unlockAfterWin(save.unlocked, levelIndex(game.levelId));
-      busy = true;
-      try {
-        await animateRemoval(board, [prev.selected!, id]);
-      } finally {
-        busy = false;
-      }
+    if (r.result !== 'matched') return commit(r.game);
+    // Commit the match (and any unlock) first; the fade is purely cosmetic.
+    save.unlocked = r.unlocked;
+    setGame(r.game);
+    busy = true;
+    try {
+      await animateRemoval(board, [prev.selected!, id]);
+    } catch {
+      // animation failure is harmless: just redraw
+    } finally {
+      busy = false;
     }
-    commit(next);
+    present();
   });
 
-  buttons.undo.addEventListener('click', () => commit(undo(game)));
-  buttons.hint.addEventListener('click', () => {
-    hintPair = hint(game);
-    draw();
-  });
-  buttons.shuffle.addEventListener('click', doShuffle);
-  $('#stuck-shuffle').addEventListener('click', doShuffle);
-  $('#stuck-restart').addEventListener('click', () => startLevel(game.levelId));
-  $('#won-next').addEventListener('click', () => {
-    const i = levelIndex(game.levelId);
-    startLevel(LEVELS[i === LAST ? 0 : i + 1].id);
-  });
+  const doUndo = () => {
+    hide();
+    commit(undo(game));
+  };
+  buttons.undo.addEventListener('click', guard(doUndo));
+  buttons.hint.addEventListener(
+    'click',
+    guard(() => {
+      hintPair = hint(game);
+      draw();
+    }),
+  );
+  buttons.shuffle.addEventListener('click', guard(doShuffle));
+  $('#stuck-shuffle').addEventListener('click', guard(doShuffle));
+  $('#stuck-undo').addEventListener('click', guard(doUndo));
+  $('#stuck-restart').addEventListener('click', guard(() => startLevel(game.levelId)));
+  $('#won-next').addEventListener(
+    'click',
+    guard(() => {
+      const i = levelIndex(game.levelId);
+      startLevel(LEVELS[i === LAST ? 0 : i + 1].id);
+    }),
+  );
 
   // Levels
   const grid = $('#level-grid');
-  $('#open-levels').addEventListener('click', () => {
+  $('#open-levels').addEventListener('click', guard(() => {
     grid.innerHTML = LEVELS.map((l, i) => {
       const st = levelState(i, save.unlocked);
       const locked = st === 'locked';
@@ -217,10 +257,10 @@ export function mountApp(root: HTMLElement): void {
       return `<button type="button" class="lv is-${st}" data-id="${l.id}" aria-label="Level ${i + 1}, ${l.name}${locked ? ', locked' : ''}"${playing}${locked ? ' disabled aria-disabled="true"' : ''}>${i + 1}</button>`;
     }).join('');
     show('levels');
-  });
+  }));
   grid.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>('button.lv');
-    if (!b || b.disabled) return;
+    if (!b || b.disabled || busy) return;
     const id = b.dataset.id!;
     if (id === game.levelId && game.status !== 'won') hide();
     else startLevel(id);
