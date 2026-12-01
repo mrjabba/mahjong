@@ -76,10 +76,10 @@ button:disabled { opacity: 0.45; cursor: default; }
 a { color: var(--text); text-underline-offset: 3px; }
 
 /* Tiles */
-.tile { position: absolute; filter: drop-shadow(1px 3px 3px #0007); transition: transform 140ms cubic-bezier(.2, .8, .2, 1); }
-.tile svg { display: block; width: 100%; height: 100%; }
+.tile { filter: drop-shadow(1px 3px 3px #0007); cursor: pointer; }
+.tile svg { display: block; overflow: visible; }
 .tile.is-blocked svg { filter: brightness(0.84) saturate(0.85); }
-.tile.is-selected { transform: translateY(-6px); filter: drop-shadow(2px 9px 6px #0009); z-index: 1000; }
+.tile.is-selected { filter: drop-shadow(2px 9px 6px #0009); z-index: 1000; }
 .tile.is-selected .tile-face { stroke: var(--select); stroke-width: 4; }
 .tile.is-hint .tile-face { stroke: var(--hint); stroke-width: 4; }
 .tile.is-hint { animation: hint-pulse 1.2s ease-in-out infinite alternate; }
@@ -89,7 +89,13 @@ a { color: var(--text); text-underline-offset: 3px; }
   to { filter: drop-shadow(1px 3px 3px #0007) drop-shadow(0 0 6px var(--hint)); }
 }
 
+@keyframes shake {
+  25% { translate: -4px 0; }
+  75% { translate: 4px 0; }
+}
+.tile.is-shake { animation: shake 200ms linear; }
+
 @media (prefers-reduced-motion: reduce) {
-  .tile { transition: none; }
+  .tile.is-shake { animation: none; }
   .tile.is-hint { animation: none; filter: drop-shadow(1px 3px 3px #0007) drop-shadow(0 0 5px var(--hint)); }
 }
