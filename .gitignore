@@ -4,3 +4,4 @@ docs/superpowers/
 .superpowers/
 node_modules/
 dist/
+scripts/.cache/
