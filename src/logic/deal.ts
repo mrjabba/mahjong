@@ -31,6 +31,7 @@ function pairByClass(faces: FaceId[], rng: Rng): Pair[] {
 }
 
 function assign(placed: readonly Placed[], pairs: Pair[], rng: Rng): Result {
+  if (pairs.length * 2 !== placed.length) throw new Error('cannot deal layout');
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const order = shuffle([...pairs], rng);
     let remaining = [...placed];

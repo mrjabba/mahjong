@@ -58,4 +58,20 @@ describe('reshuffle', () => {
     const r = reshuffle(tiles, seededRng(3));
     replay(r.tiles, r.solution);
   });
+  test('odd class count throws', () => {
+    const tiles: Tile[] = [
+      { id: 0, pos: { x: 0, y: 0, z: 0 }, face: 'dots-1' },
+      { id: 1, pos: { x: 4, y: 0, z: 0 }, face: 'dots-2' },
+    ];
+    expect(() => reshuffle(tiles, seededRng(1))).toThrow('cannot deal layout');
+  });
+  test('unsolvable layout throws after retries', () => {
+    const tiles: Tile[] = [
+      { id: 0, pos: { x: 0, y: 0, z: 0 }, face: 'dots-1' },
+      { id: 1, pos: { x: 0, y: 0, z: 1 }, face: 'dots-1' },
+      { id: 2, pos: { x: 0, y: 0, z: 2 }, face: 'dots-1' },
+      { id: 3, pos: { x: 0, y: 0, z: 3 }, face: 'dots-1' },
+    ];
+    expect(() => reshuffle(tiles, seededRng(1))).toThrow('cannot deal layout');
+  });
 });
