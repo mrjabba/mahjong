@@ -1,7 +1,7 @@
 import { freeIds, type Tile } from '../logic/board';
 import type { Settings } from '../logic/save';
 import type { FaceId } from '../logic/tiles';
-import { CHROME_H_PORTRAIT, fit } from './fit';
+import { CHROME_H_PORTRAIT, FACE_H, FACE_W, THICK, fit } from './fit';
 import { faceSvg } from './tiles';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -15,6 +15,17 @@ function faceLabel(face: FaceId): string {
   if (kind === 'wind') return `${cap(name)} Wind`;
   if (kind === 'dragon') return `${cap(name)} Dragon`;
   return cap(name);
+}
+
+/** Paint order: z ascending; within a layer raised (selected/hinted) tiles last, then y ascending, x descending. */
+export function drawOrder(tiles: readonly Tile[], raised: ReadonlySet<number>): Tile[] {
+  return [...tiles].sort(
+    (a, b) =>
+      a.pos.z - b.pos.z ||
+      +raised.has(a.id) - +raised.has(b.id) ||
+      a.pos.y - b.pos.y ||
+      b.pos.x - a.pos.x,
+  );
 }
 
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -31,12 +42,10 @@ export function renderBoard(
   };
   const f = fit(tiles.map((t) => t.pos), vp);
   const free = new Set(freeIds(tiles));
-  const sx = f.tileW / 54; // art units -> px
-  // z ascending, then y ascending, then x descending; selected/hinted tiles last so neighbours don't clip their outline.
-  const raised = (t: Tile) => view.selected === t.id || (view.hint?.includes(t.id) ?? false);
-  const sorted = [...tiles].sort(
-    (a, b) => +raised(a) - +raised(b) || a.pos.z - b.pos.z || a.pos.y - b.pos.y || b.pos.x - a.pos.x,
-  );
+  const sx = f.tileW / FACE_W; // art units -> px
+  const raised = new Set<number>(view.hint ?? []);
+  if (view.selected !== null) raised.add(view.selected);
+  const sorted = drawOrder(tiles, raised);
   const html = sorted
     .map((t) => {
       const isFreeTile = free.has(t.id);
@@ -56,7 +65,16 @@ export function renderBoard(
     })
     .join('');
   root.setAttribute('viewBox', `0 0 ${vp.w} ${vp.h}`);
+  const active = document.activeElement;
+  const focusId = active && root.contains(active) ? (active.closest<SVGGElement>('.tile')?.dataset.id ?? null) : null;
+  const hadFocus = active !== null && root.contains(active);
   root.innerHTML = html;
+  if (hadFocus) {
+    const next =
+      (focusId !== null && root.querySelector<SVGGElement>(`.tile[data-id="${focusId}"][tabindex]`)) ||
+      root.querySelector<SVGGElement>('.tile[tabindex]');
+    next?.focus();
+  }
 }
 
 /** One delegated pointer listener plus Enter/Space for keyboard users. */

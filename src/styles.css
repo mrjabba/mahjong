@@ -79,7 +79,7 @@ a { color: var(--text); text-underline-offset: 3px; }
 .tile { filter: drop-shadow(1px 3px 3px #0007); cursor: pointer; }
 .tile svg { display: block; overflow: visible; }
 .tile.is-blocked svg { filter: brightness(0.84) saturate(0.85); }
-.tile.is-selected { filter: drop-shadow(2px 9px 6px #0009); z-index: 1000; }
+.tile.is-selected { filter: drop-shadow(2px 9px 6px #0009); }
 .tile.is-selected .tile-face { stroke: var(--select); stroke-width: 4; }
 .tile.is-hint .tile-face { stroke: var(--hint); stroke-width: 4; }
 .tile.is-hint { animation: hint-pulse 1.2s ease-in-out infinite alternate; }

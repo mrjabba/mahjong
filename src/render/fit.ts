@@ -6,13 +6,14 @@ export const CHROME_H_LANDSCAPE = 120;
 
 // Tile art is 60x80 units: a 54x74 face plus 6 units of thickness to the lower right.
 // Tiles step by face size; each layer shifts up-left by one thickness.
-const FACE_W = 54;
-const FACE_H = 74;
-const THICK = 6;
+export const FACE_W = 54;
+export const FACE_H = 74;
+export const THICK = 6;
 const MARGIN = 8;
 const MAX_TILE_W = 96;
 
 export function fit(positions: readonly Position[], viewport: { w: number; h: number }) {
+  if (positions.length === 0) return { tileW: 0, tileH: 0, depth: 0, offsetX: 0, offsetY: 0 };
   const xs = positions.map((p) => p.x);
   const ys = positions.map((p) => p.y);
   const maxZ = Math.max(...positions.map((p) => p.z));
