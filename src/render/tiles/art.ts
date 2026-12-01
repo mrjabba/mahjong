@@ -8,9 +8,10 @@ export const numeral = (n: number) =>
   `<text data-corner="${n}" x="4.5" y="18" style="font:700 17px var(--font-ui);fill:${C.navy};` +
   `stroke:var(--tile-face);stroke-width:3;stroke-linejoin:round;paint-order:stroke">${n}</text>`;
 
-/** Short word along the bottom of the face. */
-export const label = (s: string) =>
-  `<text x="27" y="69" text-anchor="middle" style="font:700 8.5px var(--font-ui);letter-spacing:.06em;fill:${C.navy}">${s}</text>`;
+/** Short word along the bottom of the face. `fit` squeezes a long word to that width. */
+export const label = (s: string, size = 8.5, fit = 0) =>
+  `<text x="27" y="69" text-anchor="middle"${fit ? ` textLength="${fit}" lengthAdjust="spacingAndGlyphs"` : ''} ` +
+  `style="font:700 ${size}px var(--font-ui);letter-spacing:.06em;fill:${C.navy}">${s}</text>`;
 
 /** Four-pointed star centred on (x, y). */
 export const sparkle = (x: number, y: number, s: number, c: string) =>
