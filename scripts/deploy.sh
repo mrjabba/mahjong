@@ -7,9 +7,13 @@ if [ $# -ne 1 ]; then
   echo "usage: $0 <path-to-cedarparkgames.com-checkout>" >&2
   exit 1
 fi
-target=$1
-if [ ! -d "$target" ] || [ ! -f "$target/CNAME" ]; then
-  echo "error: '$target' is not a directory containing CNAME; refusing to deploy" >&2
+if [ ! -d "$1" ]; then
+  echo "error: '$1' is not a directory; refusing to deploy" >&2
+  exit 1
+fi
+target=$(cd "$1" && pwd)
+if [ ! -f "$target/CNAME" ]; then
+  echo "error: '$target' has no CNAME; refusing to deploy" >&2
   exit 1
 fi
 
