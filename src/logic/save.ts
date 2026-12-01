@@ -64,6 +64,15 @@ function parseGame(raw: unknown, levelId: string): Game | null {
   return { levelId, tiles, selected, history, status: statusOf(tiles) };
 }
 
+/** window.localStorage, or null when the getter throws (e.g. cookies blocked). */
+export function openStorage(w: { readonly localStorage: Storage }): Storage | null {
+  try {
+    return w.localStorage;
+  } catch {
+    return null;
+  }
+}
+
 export function loadSave(storage: Pick<Storage, 'getItem'>): SaveData {
   let raw: unknown;
   try {

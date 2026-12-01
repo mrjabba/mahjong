@@ -13,7 +13,7 @@ export function isFree(tiles: readonly Placed[], id: number): boolean {
   for (const o of tiles) {
     if (o.id === id) continue;
     const dy = Math.abs(o.pos.y - y);
-    if (o.pos.z === z + 1 && Math.abs(o.pos.x - x) < 2 && dy < 2) return false;
+    if (o.pos.z > z && Math.abs(o.pos.x - x) < 2 && dy < 2) return false;
     if (o.pos.z === z && dy < 2) {
       if (o.pos.x === x - 2) left = true;
       else if (o.pos.x === x + 2) right = true;

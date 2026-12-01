@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Tile } from '../src/logic/board';
-import { hint, newGame, shuffle, statusOf, tap, undo, type Game } from '../src/logic/game';
+import { hint, newGame, shuffle, statusOf, tap, tryShuffle, undo, type Game } from '../src/logic/game';
 import { seededRng } from '../src/logic/rng';
 import type { FaceId } from '../src/logic/tiles';
 
@@ -108,5 +108,15 @@ describe('game', () => {
     expect(g.tiles).toHaveLength(4);
     expect(g.status).toBe('playing');
     expect(g.levelId).toBe('lvl');
+  });
+});
+
+describe('tryShuffle', () => {
+  test('returns a reshuffled game when possible', () => {
+    const g = tryShuffle(gameOf(four()), seededRng(1));
+    expect(g?.tiles).toHaveLength(4);
+  });
+  test('returns null when no reshuffle can clear the tiles (two stacked tiles)', () => {
+    expect(tryShuffle(gameOf([t(1, 'dots-1', 0, 0), t(2, 'dots-1', 0, 0, 1)]), seededRng(1))).toBeNull();
   });
 });

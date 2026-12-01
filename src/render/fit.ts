@@ -1,8 +1,8 @@
 import type { Position } from '../logic/board';
 
-/** Header + button bar heights the UI reserves around the board. */
-export const CHROME_H_PORTRAIT = 140;
-export const CHROME_H_LANDSCAPE = 120;
+/** Header + button bar heights the UI reserves around the board (measured from styles.css in Chrome, rounded up). */
+export const CHROME_H_PORTRAIT = 174; // 98px header + 76px bar at 360x640
+export const CHROME_H_LANDSCAPE = 54; // header only: the landscape bar is a column beside the board
 
 // Tile art is 60x80 units: a 54x74 face plus 6 units of thickness to the lower right.
 // Tiles step by face size; each layer shifts up-left by one thickness.

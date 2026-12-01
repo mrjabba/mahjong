@@ -55,3 +55,12 @@ export function shuffle(g: Game, rng: Rng): Game {
   const { tiles } = reshuffle(g.tiles, rng);
   return { ...g, tiles, selected: null, history: [], status: statusOf(tiles) };
 }
+
+/** Like shuffle, but null when no arrangement of the remaining tiles can be cleared. */
+export function tryShuffle(g: Game, rng: Rng): Game | null {
+  try {
+    return shuffle(g, rng);
+  } catch {
+    return null;
+  }
+}

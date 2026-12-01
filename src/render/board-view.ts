@@ -1,4 +1,4 @@
-import { freeIds, type Tile } from '../logic/board';
+import { freeIds, type Position, type Tile } from '../logic/board';
 import type { Settings } from '../logic/save';
 import type { FaceId } from '../logic/tiles';
 import { CHROME_H_PORTRAIT, FACE_H, FACE_W, THICK, fit } from './fit';
@@ -17,14 +17,14 @@ function faceLabel(face: FaceId): string {
   return cap(name);
 }
 
-/** Paint order: z ascending; within a layer raised (selected/hinted) tiles last, then y ascending, x descending. */
+/** Paint order: z ascending; within a layer raised (selected/hinted) tiles last, then y ascending, x ascending (each tile covers its left neighbour's side band). */
 export function drawOrder(tiles: readonly Tile[], raised: ReadonlySet<number>): Tile[] {
   return [...tiles].sort(
     (a, b) =>
       a.pos.z - b.pos.z ||
       +raised.has(a.id) - +raised.has(b.id) ||
       a.pos.y - b.pos.y ||
-      b.pos.x - a.pos.x,
+      a.pos.x - b.pos.x,
   );
 }
 
@@ -33,6 +33,7 @@ const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').match
 export function renderBoard(
   root: SVGSVGElement,
   tiles: readonly Tile[],
+  layout: readonly Position[],
   s: Settings,
   view: { selected: number | null; hint: [number, number] | null },
 ): void {
@@ -40,7 +41,8 @@ export function renderBoard(
     w: root.clientWidth || 360,
     h: root.clientHeight || 640 - CHROME_H_PORTRAIT,
   };
-  const f = fit(tiles.map((t) => t.pos), vp);
+  // Fit the level's full layout so tiles stay put as pairs are removed.
+  const f = fit(layout, vp);
   const free = new Set(freeIds(tiles));
   const sx = f.tileW / FACE_W; // art units -> px
   const raised = new Set<number>(view.hint ?? []);
@@ -77,15 +79,22 @@ export function renderBoard(
   }
 }
 
-/** One delegated pointer listener plus Enter/Space for keyboard users. */
+/** Delegated pointer listeners plus Enter/Space for keyboard users. A tap is a primary press and release on the same tile. */
 export function onTileTap(root: SVGSVGElement, cb: (id: number) => void): void {
   const idOf = (e: Event) => {
     const g = (e.target as Element).closest<SVGGElement>('.tile');
     return g ? Number(g.dataset.id) : null;
   };
+  const primary = (e: PointerEvent) => e.isPrimary && e.button === 0;
+  let downId: number | null = null;
+  root.addEventListener('pointerdown', (e) => {
+    downId = primary(e) ? idOf(e) : null;
+  });
   root.addEventListener('pointerup', (e) => {
     const id = idOf(e);
-    if (id !== null) cb(id);
+    const hit = primary(e) && id !== null && id === downId;
+    downId = null;
+    if (hit) cb(id);
   });
   root.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;

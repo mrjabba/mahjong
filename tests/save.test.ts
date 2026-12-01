@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { DEFAULT_SAVE, loadSave, storeSave } from '../src/logic/save';
+import { DEFAULT_SAVE, loadSave, openStorage, storeSave } from '../src/logic/save';
 import { LEVELS } from '../src/levels/levels';
 import { newGame } from '../src/logic/game';
 import { seededRng } from '../src/logic/rng';
@@ -101,5 +101,20 @@ describe('save', () => {
       },
     };
     expect(() => storeSave(s, DEFAULT_SAVE)).not.toThrow();
+  });
+});
+
+describe('openStorage', () => {
+  test('returns localStorage when available', () => {
+    const s = mem() as unknown as Storage;
+    expect(openStorage({ localStorage: s })).toBe(s);
+  });
+  test('returns null when the localStorage getter throws (cookies blocked)', () => {
+    const w = {
+      get localStorage(): Storage {
+        throw new DOMException('denied', 'SecurityError');
+      },
+    };
+    expect(openStorage(w)).toBeNull();
   });
 });

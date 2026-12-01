@@ -1,7 +1,7 @@
 import { LEVELS, levelById } from '../levels/levels';
-import { hint, newGame, shuffle, tap, undo, type Game, type TapResult } from '../logic/game';
+import { hint, newGame, tap, tryShuffle, undo, type Game, type TapResult } from '../logic/game';
 import { randomSeed, seededRng } from '../logic/rng';
-import { DEFAULT_SAVE, loadSave, storeSave, type SaveData } from '../logic/save';
+import { DEFAULT_SAVE, loadSave, openStorage, storeSave, type SaveData } from '../logic/save';
 import { animateRemoval, flashBlocked, onTileTap, renderBoard } from '../render/board-view';
 
 const SITE = 'https://cedarparkgames.com/';
@@ -24,6 +24,15 @@ export function playTap(g: Game, unlocked: number, id: number): { game: Game; re
 export function controls(g: Game): { undo: boolean; hint: boolean; shuffle: boolean } {
   const live = g.status !== 'won';
   return { undo: live && g.history.length > 0, hint: g.status === 'playing', shuffle: live };
+}
+
+/** Stuck-panel buttons: shuffle only when a reshuffle can clear the tiles; otherwise undo (or restart) leads. */
+export function stuckActions(
+  g: Game,
+  canShuffle: boolean,
+): { shuffle: boolean; undo: boolean; primary: 'shuffle' | 'undo' | 'restart' } {
+  const undo = g.history.length > 0;
+  return { shuffle: canShuffle, undo, primary: canShuffle ? 'shuffle' : undo ? 'undo' : 'restart' };
 }
 
 const icon = (paths: string) =>
@@ -62,6 +71,7 @@ ${dialog(
 ${dialog(
   'stuck',
   `<h2 id="stuck-title">No moves left</h2>
+  <p id="stuck-msg" hidden>These tiles can't be untangled by shuffling. Undo or restart the level.</p>
   <button type="button" class="primary" id="stuck-shuffle">Shuffle</button>
   <button type="button" id="stuck-undo">Undo</button>
   <button type="button" id="stuck-restart">Restart level</button>`,
@@ -69,6 +79,7 @@ ${dialog(
 ${dialog(
   'levels',
   `<h2 id="levels-title">Levels</h2><div class="level-grid" id="level-grid"></div>
+  <button type="button" id="levels-restart">Restart level</button>
   <button type="button" class="primary" id="levels-close">Close</button>`,
 )}
 ${dialog(
@@ -86,9 +97,10 @@ const rng = () => seededRng(randomSeed());
 const levelIndex = (id: string) => Math.max(0, LEVELS.findIndex((l) => l.id === id));
 const freshGame = (id: string) => newGame(id, (levelById(id) ?? LEVELS[0]).positions, rng());
 
-function boot(): { save: SaveData; game: Game } {
+function boot(store: Storage | null): { save: SaveData; game: Game } {
   try {
-    const save = loadSave(window.localStorage);
+    // No storage (e.g. cookies blocked): an empty store loads the defaults.
+    const save = loadSave(store ?? { getItem: () => null });
     return { save, game: save.game ?? freshGame(save.currentLevelId) };
   } catch {
     const save: SaveData = { ...DEFAULT_SAVE, settings: { ...DEFAULT_SAVE.settings } };
@@ -103,21 +115,25 @@ export function mountApp(root: HTMLElement): void {
   const board = $<SVGSVGElement>('#board');
   const buttons = { undo: $<HTMLButtonElement>('#undo'), hint: $<HTMLButtonElement>('#hint'), shuffle: $<HTMLButtonElement>('#shuffle') };
 
-  let { save, game } = boot();
+  const store = openStorage(window);
+  let { save, game } = boot(store);
   let hintPair: [number, number] | null = null;
   let busy = false;
   let openPanel: HTMLElement | null = null;
   let returnFocus: HTMLElement | null = null;
+  /** Cached reshuffle of the current game: undefined = not tried yet, null = impossible. */
+  let reshuffled: Game | null | undefined;
+  const reshuffleOf = () => (reshuffled === undefined ? (reshuffled = tryShuffle(game, rng())) : reshuffled);
 
   const persist = () => {
     save.game = game;
-    storeSave(window.localStorage, save);
+    if (store) storeSave(store, save);
   };
 
   function draw() {
     const i = levelIndex(game.levelId);
     $('#title').innerHTML = `Level ${i + 1} <span>·</span> ${LEVELS[i].name}`;
-    renderBoard(board, game.tiles, save.settings, { selected: game.selected, hint: hintPair });
+    renderBoard(board, game.tiles, LEVELS[i].positions, save.settings, { selected: game.selected, hint: hintPair });
     const c = controls(game);
     for (const k of ['undo', 'hint', 'shuffle'] as const) {
       buttons[k].disabled = !c[k];
@@ -150,16 +166,25 @@ export function mountApp(root: HTMLElement): void {
       $('#won-final').hidden = !final;
       $('#won-next').textContent = final ? 'Play again' : 'Next level';
       show('won');
-    } else if (game.status === 'stuck') {
-      $('#stuck-undo').hidden = game.history.length === 0;
-      show('stuck');
+    } else if (game.status === 'stuck') showStuck();
+  }
+
+  function showStuck() {
+    const a = stuckActions(game, reshuffleOf() !== null);
+    $('#stuck-msg').hidden = a.shuffle;
+    for (const k of ['shuffle', 'undo', 'restart'] as const) {
+      const b = $(`#stuck-${k}`);
+      b.hidden = k !== 'restart' && !a[k];
+      b.classList.toggle('primary', a.primary === k);
     }
+    show('stuck');
   }
 
   /** Replace the game and persist it (no redraw). */
   function setGame(next: Game) {
     game = next;
     hintPair = null;
+    reshuffled = undefined;
     persist();
   }
 
@@ -186,11 +211,13 @@ export function mountApp(root: HTMLElement): void {
   }
 
   function doShuffle() {
+    const next = reshuffleOf();
+    if (!next) return showStuck(); // never restart silently: offer undo/restart instead
     hide();
     try {
-      commit(shuffle(game, rng()));
+      commit(next);
     } catch {
-      // A tampered save can be undealable: restart the level rather than leave a blank board.
+      // Unexpected failure (e.g. a tampered save that passed validation): restart rather than leave a blank board.
       startLevel(game.levelId);
     }
   }
@@ -265,6 +292,7 @@ export function mountApp(root: HTMLElement): void {
     if (id === game.levelId && game.status !== 'won') hide();
     else startLevel(id);
   });
+  $('#levels-restart').addEventListener('click', guard(() => startLevel(game.levelId)));
   $('#levels-close').addEventListener('click', hide);
 
   // Settings

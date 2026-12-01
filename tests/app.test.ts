@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { LEVELS } from '../src/levels/levels';
 import type { Tile } from '../src/logic/board';
 import { statusOf, type Game } from '../src/logic/game';
-import { controls, levelState, playTap, unlockAfterWin } from '../src/ui/app';
+import { controls, levelState, playTap, stuckActions, unlockAfterWin } from '../src/ui/app';
 
 const t = (id: number, x: number): Tile => ({ id, face: 'dots-1', pos: { x, y: 0, z: 0 } });
 const gameOf = (tiles: Tile[], history: Tile[][] = []): Game => ({
@@ -43,6 +43,15 @@ describe('app helpers', () => {
     const stuck = gameOf([t(1, 0), top], [[t(3, 8), t(4, 12)]]);
     expect(stuck.status).toBe('stuck');
     expect(controls(stuck)).toEqual({ undo: true, hint: false, shuffle: true });
+  });
+
+  test('stuckActions: shuffle is primary when a reshuffle is possible', () => {
+    expect(stuckActions(gameOf([t(1, 0)], [[t(3, 8), t(4, 12)]]), true)).toEqual({ shuffle: true, undo: true, primary: 'shuffle' });
+  });
+
+  test('stuckActions: no shuffle when impossible; undo primary with history, else restart', () => {
+    expect(stuckActions(gameOf([t(1, 0)], [[t(3, 8), t(4, 12)]]), false)).toEqual({ shuffle: false, undo: true, primary: 'undo' });
+    expect(stuckActions(gameOf([t(1, 0)]), false)).toEqual({ shuffle: false, undo: false, primary: 'restart' });
   });
 
   test('playTap: winning match returns the won game and the unlock together', () => {

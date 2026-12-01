@@ -36,6 +36,10 @@ describe('drawOrder', () => {
     const order = drawOrder([t(1, 2, 0, 1), t(2, 0, 0, 0)], new Set([2])).map((x) => x.id);
     expect(order).toEqual([2, 1]);
   });
+  test('within a row the right neighbour is drawn after the left (its numeral sits over the left side band)', () => {
+    const order = drawOrder([t(1, 2, 0, 0), t(2, 0, 0, 0), t(3, 4, 0, 0)], new Set()).map((x) => x.id);
+    expect(order).toEqual([2, 1, 3]);
+  });
   test('raised tile is drawn after same-layer neighbours', () => {
     const order = drawOrder([t(1, 2, 0, 0), t(2, 0, 0, 0), t(3, 0, 2, 0)], new Set([2])).map((x) => x.id);
     expect(order).toEqual([1, 3, 2]);
